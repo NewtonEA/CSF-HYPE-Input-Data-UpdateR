@@ -1,4 +1,37 @@
 STATION_NUMBER,RIVER,LOCATION,SUBID
+41009,Rother,Hardham,205
+27025,Rother,Woodhouse Mill,1323
+24009,Wear,Chester le Street,1363
+34019,Bure,Horstead Mill,1486
+33014,Lark,Temple,1493
+27007,Ure,Westwick Lock,1852
+40008,Great Stour,Wye,1922
+40011,Great Stour,Horton,1923
+27073,Brompton Beck,Snainton Ings,2051
+25008,Tees,Barnard Castle,2132
+41028,Chess Stream,Chess Bridge,2183
+38013,Upper Lee,Luton Hoo,2205
+37023,Roding,Loughton,2233
+42001,Wallington,North Fareham,2484
+54010,Stour (Warks),Alscot Park,2523
+52014,Tone,Greenham,2567
+39005,Beverley Brook,Wimbledon Common,2791
+39081,Ock,Abingdon,2813
+54044,Tern,Ternhill,2926
+43017,West Avon,Upavon,3020
+43014,East Avon,Upavon,3022
+44004,Frome,Dorchester Total,3190
+32004,Ise Brook,Harrowden,3400
+39140,Ray,Islip,3631
+48006,Cober,Helston County Bridge,4185
+54052,Bailey Brook,Ternhill,4237
+31024,Holywell Brook,Holywell,4605
+33039,Bedford Ouse,Roxton,4621
+33026,Bedford Ouse,Offord,4627
+40003,Medway,Teston / East Farleigh,4731
+42004,Test,Broadlands,4764
+42023,Itchen,Riverside Park,4767
+27087,Derwent,Low Marishes,4902
 101002,Medina,Shide,2295
 101003,Lukely Brook,Carisbrooke Mill,2313
 101004,Eastern Yar,Burnt House,1749
@@ -27,14 +60,12 @@ STATION_NUMBER,RIVER,LOCATION,SUBID
 24004,Bedburn Beck,Bedburn,1275
 24005,Browney,Burnhall,1329
 24008,Wear,Witton Park,1243
-24009,Wear,Chester le Street,1359
 24011,Wear,Burnhope Reservoir,4919
 25001,Tees,Darlington Broken Scar,2134
 25003,Trout Beck,Moor House,3414
 25004,Skerne,Darlington South Park,2121
 25005,Leven,Leven Bridge,1235
 25006,Greta,Rutherford Bridge,4468
-25008,Tees,Barnard Castle,3412
 25009,Tees,Low Moor,4517
 25011,Langdon Beck,Langdon,4463
 25012,Harwood Beck,Harwood,2238
@@ -55,11 +86,9 @@ STATION_NUMBER,RIVER,LOCATION,SUBID
 27003,Aire,Beal Weir,4525
 27005,Nidd,Gouthwaite Reservoir,1383
 27006,Don,Sheffield Hadfields,4886
-27007,Ure,Westwick Lock,4526
 27009,Ouse,Skelton,4527
 27021,Don,Doncaster,4877
 27023,Dearne,Barnsley Weir,2043
-27025,Rother,Woodhouse Mill,4529
 27026,Rother,Whittington,4530
 27028,Aire,Armley,1533
 27029,Calder,Elland,1936
@@ -96,7 +125,6 @@ STATION_NUMBER,RIVER,LOCATION,SUBID
 27069,Wiske,Kirby Wiske,3092
 27071,Swale,Crakehill,1525
 27072,Worth,Keighley,2063
-27073,Brompton Beck,Snainton Ings,1516
 27074,Spen Beck,Northorpe,2841
 27075,Bedale Beck,Leeming,2956
 27076,Bielby Beck,Thornton Lock,4546
@@ -109,7 +137,6 @@ STATION_NUMBER,RIVER,LOCATION,SUBID
 27084,Eastburn Beck,Crosshills,2116
 27085,Cod Beck,Dalton Bridge,3663
 27086,Skell,Ripon Alma Weir,1439
-27087,Derwent,Low Marishes,1516
 27088,Calder,Mytholmroyd,4549
 27089,Wharfe,Tadcaster,822
 27090,Swale,Catterick Bridge,4550
@@ -204,12 +231,10 @@ STATION_NUMBER,RIVER,LOCATION,SUBID
 31021,Welland,Ashley,4603
 31022,Jordan,Market Harborough,2621
 31023,West Glen,Easton Wood,4604
-31024,Holywell Brook,Holywell,1834
 31025,Gwash South Arm,Manton,3507
 31026,Egleton Brook,Egleton,4606
 32002,Willow Brook,Fotheringhay,2022
 32003,Harpers Brook,Old Mill Bridge,166
-32004,Ise Brook,Harrowden,4608
 32006,Nene/Kislingbury,Upton Total,2613
 32007,Nene/Brampton,St Andrews Total,2656
 32008,Nene/Kislingbury,Dodford,2654
@@ -221,7 +246,6 @@ STATION_NUMBER,RIVER,LOCATION,SUBID
 33011,Little Ouse,County Bridge Euston,4638
 33012,Kym,Meagre Farm,1883
 33013,Sapiston,Rectory Bridge,1476
-33014,Lark,Temple,4623
 33015,Ouzel,Willen,4635
 33018,Tove,Cappenham Bridge,4625
 33019,Thet,Melford Bridge,4494
@@ -230,7 +254,6 @@ STATION_NUMBER,RIVER,LOCATION,SUBID
 33022,Ivel,Blunham,2409
 33023,Lea Brook,Beck Bridge,1490
 33024,Cam,Dernford,2583
-33026,Bedford Ouse,Offord,1955
 33027,Rhee,Wimpole,4628
 33028,Flit,Shefford,3482
 33029,Stringside,Whitebridge,1606
@@ -273,7 +296,6 @@ STATION_NUMBER,RIVER,LOCATION,SUBID
 34012,Burn,Burnham Overy,110
 34014,Wensum,Swanton Morley Total,4647
 34018,Stiffkey,Warham,2478
-34019,Bure,Horstead Mill,1485
 35002,Deben,Naunton Hall,1715
 35003,Alde,Farnham,293
 35004,Ore,Beversham Bridge,2149
@@ -313,7 +335,6 @@ STATION_NUMBER,RIVER,LOCATION,SUBID
 37019,Beam,Bretons Farm,5242
 37020,Chelmer,Felsted,4662
 37022,Holland Brook,Thorpe le Soken,1828
-37023,Roding,Loughton,2232
 37024,Colne,Earls Colne,4491
 37031,Crouch,Wickford,4665
 37033,Eastwood Brook,Eastwood,2329
@@ -325,9 +346,7 @@ STATION_NUMBER,RIVER,LOCATION,SUBID
 38007,Canons Brook,Elizabeth Way,1915
 38011,Mimram,Fulling Mill,2217
 38012,Stevenage Brook,Bragbury Park,2321
-38013,Upper Lee,Luton Hoo,5184
 38014,Salmon Brook,Edmonton,2761
-38016,Stansted Springs,Mountfitchet,2202
 38017,Mimram,Whitwell,2361
 38018,Upper Lee,Water Hall,2320
 38020,Cobbins Brook,Sewardstone Road,2763
@@ -345,7 +364,6 @@ STATION_NUMBER,RIVER,LOCATION,SUBID
 39002,Thames,Days Weir,4688
 39003,Wandle,South Wimbledon,4674
 39004,Wandle,Beddington Park,3541
-39005,Beverley Brook,Wimbledon Common,4675
 39006,Windrush,Newbridge,2235
 39007,Blackwater,Swallowfield,2165
 39008,Thames,Eynsham,1254
@@ -396,7 +414,6 @@ STATION_NUMBER,RIVER,LOCATION,SUBID
 39077,Og,Marlborough Poulton Fm,2382
 39078,Wey (North),Farnham,2138
 39079,Wey,Weybridge,1578
-39081,Ock,Abingdon,2813
 39084,Brent,Brent Cross,4701
 39086,Gatwick Stream,Gatwick Link,2340
 39087,Ray,Water Eaton,2188
@@ -436,7 +453,6 @@ STATION_NUMBER,RIVER,LOCATION,SUBID
 39134,Ravensbourne East,Bromley South,4724
 39137,Yeading West,Gutteridge Wood,4483
 39138,Loddon,Twyford,2775
-39140,Ray,Islip,1683
 39141,Wey,Guildford,4726
 39142,Windrush,Bourton on the Water,2154
 39143,Dikler,Bourton on the Water,2153
@@ -444,15 +460,12 @@ STATION_NUMBER,RIVER,LOCATION,SUBID
 39145,Yeading Brook East,Western Avenue A40,4728
 39146,Mill Brook,Blewbury,4729
 39147,Wendover Springs,Wendover,4730
-40003,Medway,Teston / East Farleigh,3489
 40004,Rother,Udiam,4732
 40005,Beult,Stilebridge,1791
 40006,Bourne,Hadlow,277
 40007,Medway,Chafford / Colliersland Bridge,2512
-40008,Great Stour,Wye,1923
 40009,Teise,Stonebridge,3437
 40010,Eden,Penshurst / Vexour Bridge,5204
-40011,Great Stour,Horton,1923
 40012,Darent,Hawley,2024
 40013,Darent,Otford,2023
 40015,White Drain,Fairbrook Farm,2919
@@ -473,7 +486,6 @@ STATION_NUMBER,RIVER,LOCATION,SUBID
 41003,Cuckmere,Sherman Bridge,2375
 41005,Ouse,Gold Bridge,2693
 41006,Uck,Isfield,2415
-41009,Rother,Hardham,4893
 41011,Rother,Iping Mill,4751
 41012,Adur E Branch,Sakeham,4752
 41013,Huggletts Stream,Henley Bridge,4486
@@ -488,13 +500,10 @@ STATION_NUMBER,RIVER,LOCATION,SUBID
 41025,Loxwood Stream,Drungewick,2420
 41026,Cockhaise Brook,Holywell,1589
 41027,Rother,Princes Marsh,2170
-41028,Chess Stream,Chess Bridge,4759
 41029,Bull,Lealands,235
 41033,Costers Brook,Cocking,4761
 41035,North,Brookhurst,2457
-42001,Wallington,North Fareham,4762
 42003,Lymington,Brockenhurst,213
-42004,Test,Broadlands,2293
 42005,Wallop Brook,Broughton,2835
 42006,Meon,Mislingford,2273
 42007,Alre,Drove Lane Alresford,2832
@@ -508,7 +517,6 @@ STATION_NUMBER,RIVER,LOCATION,SUBID
 42017,Hermitage Stream,Havant,2485
 42018,Monks Brook,Stoneham Lane,2481
 42019,Tanners Brook,Millbrook,2272
-42023,Itchen,Riverside Park,NA
 42024,Test,Chilbolton Total,1668
 42026,Wallop Brook,Bossington,4765
 42027,Dever,Bransbury,1669
@@ -522,8 +530,6 @@ STATION_NUMBER,RIVER,LOCATION,SUBID
 43010,Allen,Loverley Farm,396
 43012,Wylye,Norton Bavant,4776
 43013,Mude,Somerford,2699
-43014,East Avon,Upavon,3018
-43017,West Avon,Upavon,3018
 43018,Allen,Walford Mill,2731
 43019,Shreen Water,Colesbrook,201
 43021,Avon,Knapp Mill,4772
@@ -532,7 +538,6 @@ STATION_NUMBER,RIVER,LOCATION,SUBID
 43025,Dockens Water,Moyles Court,3519
 44001,Frome,East Stoke Total,3191
 44002,Piddle,Baggs Mill,4059
-44004,Frome,Dorchester Total,3191
 44006,Sydling Water,Sydling St Nicholas,4778
 44008,South Winterbourne,Winterbourne Steepleton,4779
 44009,Wey,Broadwey,622
@@ -572,7 +577,6 @@ STATION_NUMBER,RIVER,LOCATION,SUBID
 48003,Fal,Tregony,2491
 48004,Warleggan,Trengoffe,491
 48005,Kenwyn,Truro,576
-48006,Cober,Helston County Bridge,4788
 48007,Kennal,Ponsanooth,595
 48009,St Neot,Craigshill Wood,630
 48010,Seaton,Trebrownbridge,4351
@@ -605,7 +609,6 @@ STATION_NUMBER,RIVER,LOCATION,SUBID
 52009,Sheppey,Fenny Castle,3087
 52010,Brue,Lovington,4802
 52011,Cary,Somerton,1821
-52014,Tone,Greenham,4804
 52015,Land Yeo,Wraxall Bridge,351
 52016,Currypool Stream,Currypool Farm,2526
 52017,Congresbury Yeo,Iwood,3986
@@ -637,7 +640,6 @@ STATION_NUMBER,RIVER,LOCATION,SUBID
 54006,Stour (Worcs),Kidderminster Callows Lane,4206
 54007,Arrow,Broom,2388
 54008,Teme,Tenbury,4822
-54010,Stour (Warks),Alscot Park,4469
 54011,Salwarpe,Harford Hill,3104
 54015,Bow Brook,Besford Bridge,2901
 54016,Roden,Rodington,1837
@@ -655,12 +657,10 @@ STATION_NUMBER,RIVER,LOCATION,SUBID
 54038,Tanat,Llanyblodwel,3026
 54040,Meese,Tibberton,1742
 54041,Tern,Eaton upon Tern,5101
-54044,Tern,Ternhill,2925
 54046,Worfe,Cosford,4829
 54048,Dene,Wellesbourne,5138
 54049,Leam,Princes Drive Weir,3673
 54050,Leam,Eathorpe,4830
-54052,Bailey Brook,Ternhill,2925
 54057,Severn,Haw Bridge,4831
 54060,Potford Brook,Sandyford Bridge,1743
 54063,Stour (Worcs),Prestwood Hospital,3758
@@ -775,4 +775,3 @@ STATION_NUMBER,RIVER,LOCATION,SUBID
 76020,Petteril,Newbiggin Bridge,698
 77002,Esk,Canonbie,4617
 77003,Liddel Water,Rowanburnfoot,801
-33039,Bedford Ouse,Roxton,4621
