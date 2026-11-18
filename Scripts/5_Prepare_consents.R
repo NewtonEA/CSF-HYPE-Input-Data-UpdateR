@@ -283,6 +283,7 @@ quant_sitedet_lookup <-  quant_PS_list %>%
            MEAS_DETERMINAND_CODE %in% c("0348", "0192") ~ "TP_mgl",#SP&PP quant
            MEAS_DETERMINAND_CODE == "0180" ~ "SP_mgl",#PP is quant too
            MEAS_DETERMINAND_CODE == "2348" ~ "T1_cfu_ml",
+           MEAS_DETERMINAND_CODE == "3723" ~ "G1_cfu_ml",
            MEAS_DETERMINAND_CODE == "0135" ~ "SS_mgl",
            MEAS_DETERMINAND_CODE == "Flow_m3s" ~ "Flow_m3s",
            T ~ "not_used"))%>% #other dets not currently used in quant analysis
@@ -311,6 +312,7 @@ constants <- constants %>%
     DET == "SP_mgl" & numeric == "Y" ~ NA_real_, 
     DET == "SS_mgl" & numeric == "Y" ~ NA_real_,
     DET == "T1_cfu_ml" & numeric == "Y" ~ NA_real_,
+    DET == "G1_cfu_ml" & numeric == "Y" ~ NA_real_,
     T ~ Value)) %>% 
   select(-numeric) %>% 
   pivot_wider(names_from = DET, values_from = Value) %>%
@@ -325,14 +327,15 @@ constants <- constants %>%
                             T ~ TP_mgl)) %>% 
   left_join(quant_PS_list, by=c("EFF_SAMPLE_POINT" = "SMPT_USER_REFERENCE")) %>% 
   #finally flag PS_type numeric = 1 and descriptive = 2
-  mutate(ps_type = case_when(is.na(quant_for)~2, T ~ 1))
+  mutate(ps_type = case_when(is.na(quant_for)~2, T ~ 1)) %>% 
+  select(SUBID:EFF_SAMPLE_POINT,Flow_m3s:T1_cfu_ml, G1_cfu_ml, geometry,quant_for,ps_type )
 
 # now separate numeric point sources and ensure any non-quant dets are given
 # zero concentrations as their values come through consented/default route
 
 numeric <- constants %>% 
   filter(ps_type == 1) %>%
-  mutate(across(IN_mgl:T1_cfu_ml, ~ case_when (. !='null' ~ 0))) %>% 
+  mutate(across(IN_mgl:G1_cfu_ml, ~ case_when (. !='null' ~ 0))) %>% 
   select(SUBID,EA_REGION, PERMIT_NUMBER, EFFECTIVE_DATE, REVOCATION_DATE,
          EFF_SAMPLE_POINT:ps_type, geometry) %>% 
   #unique PSID for quantitative sources
@@ -390,7 +393,7 @@ descriptive <- constants %>%
   mutate(EFFECTIVE_DATE = as.numeric(strftime(EFFECTIVE_DATE, "%Y%m")),
          REVOCATION_DATE = as.numeric(strftime(REVOCATION_DATE, "%Y%m"))) %>%
   select(SUBID, PERMIT_NUMBER, EFFECTIVE_DATE,
-         REVOCATION_DATE,OUTLET_NUMBER, Flow_m3s:T1_cfu_ml) %>%
+         REVOCATION_DATE,OUTLET_NUMBER, Flow_m3s:G1_cfu_ml) %>%
   # check number of outlets per permit
   group_by(PERMIT_NUMBER) %>%
   mutate(n_out = n_distinct(OUTLET_NUMBER)) %>%
@@ -399,7 +402,7 @@ descriptive <- constants %>%
   group_by(SUBID,PERMIT_NUMBER, OUTLET_NUMBER, n_out) %>%  # unqiue PS identifier for qualitative PS
   # aggregates versions, effluents and outlets to permit
   mutate(Flow_m3s = (Flow_m3s / n_out), # divide consented flow among the outlets
-         across(IN_mgl:T1_cfu_ml, ~ mean(., na.rm = TRUE)), # average the concentrations
+         across(IN_mgl:G1_cfu_ml, ~ mean(., na.rm = TRUE)), # average the concentrations
          EFFECTIVE_DATE = min(EFFECTIVE_DATE, na.rm = TRUE),
          REVOCATION_DATE = max(REVOCATION_DATE, na.rm = TRUE)) %>%
   ungroup() %>% 
@@ -413,7 +416,7 @@ descriptive <- constants %>%
          PSID = seq(1,nrow(.),1),
          PSID = PSID + max(numeric$PSID)) %>%
   
-  pivot_longer(Flow_m3s:T1_cfu_ml, names_to = "DET", values_to = "Value") %>%
+  pivot_longer(Flow_m3s:G1_cfu_ml, names_to = "DET", values_to = "Value") %>%
   distinct()
 rm(constants)
 
