@@ -223,7 +223,7 @@ Final_consents_to_use <- Final_consents_to_use %>%
          IN_mgl, ON_mgl, SP_mgl, PP_mgl, TP_mgl, 
          SS_mgl, T1_cfu_ml, G1_cfu_ml,Industry_Type, geometry) %>% 
   distinct()
-rm(HYPE_defaults)
+
 
 # ============================================================
 # Separate intermittent from constant discharges 
@@ -237,16 +237,8 @@ intermittents <- Final_consents_to_use %>%
                                 "TI", "UB", "UC", "UD")| 
            DISCHARGE_SITE_TYPE_CODE %in% c("A3","A4","A8","A7",
                                            "SB", "SC", "SD","DA",
-                                           "TI", "UB", "UC", "UD")) %>%
-  write_csv(.,
-            file.path(
-              data_out_dir, "All_intermittent_consents.csv"
-              )
-            )
+                                           "TI", "UB", "UC", "UD")) 
 
-
-message("✔️ Intermittent discharges identified and exported...")
-flush.console()
 
 constants <- Final_consents_to_use %>% 
   anti_join(intermittents) %>%
@@ -256,6 +248,27 @@ constants <- Final_consents_to_use %>%
   distinct(., SUBID, PERMIT_NUMBER, EFFECTIVE_DATE,
            REVOCATION_DATE,EFFLUENT_NUMBER, OUTLET_NUMBER, 
            EFF_SAMPLE_POINT, .keep_all = T) 
+
+
+# Nov 26 revision - replace any consented flows for intermittent with defaults 
+## as consented values are assumed to apply only to the constant discharges
+## at the permitted STW
+
+intermittents <- intermittents %>% 
+  inner_join(HYPE_defaults) %>% 
+  mutate(Flow_m3s = Flow_m3s_d)%>% 
+  select(SUBID,COMPANY_NAME:EFF_SAMPLE_POINT,Flow_m3s,
+         IN_mgl, ON_mgl, SP_mgl, PP_mgl, TP_mgl, 
+         SS_mgl, T1_cfu_ml, G1_cfu_ml,Industry_Type, geometry) %>%
+  write_csv(.,
+            file.path(
+              data_out_dir, "All_intermittent_consents.csv"
+            )
+  )
+
+message("✔️ Intermittent discharges identified and exported...")
+flush.console()
+
 rm(Final_consents_to_use, intermittents)
 
 # ============================================================
