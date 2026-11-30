@@ -222,7 +222,24 @@ Final_consents_to_use <- Final_consents_to_use %>%
   select(SUBID,COMPANY_NAME:EFF_SAMPLE_POINT,Flow_m3s,
          IN_mgl, ON_mgl, SP_mgl, PP_mgl, TP_mgl, 
          SS_mgl, T1_cfu_ml, G1_cfu_ml,Industry_Type, geometry) %>% 
-  distinct()
+  # a small number of permits have different version numbers
+  # but all other unique PS identifiers are the same
+  # probably a change of address or something minor
+  distinct(., SUBID, PERMIT_NUMBER, EFFECTIVE_DATE,
+           REVOCATION_DATE,EFFLUENT_NUMBER, OUTLET_NUMBER, 
+           EFF_SAMPLE_POINT, .keep_all = T) %>%
+  # check number of outlets per permit
+group_by(PERMIT_NUMBER) %>%
+  mutate(n_out = n_distinct(OUTLET_NUMBER)) %>%
+  ungroup() %>%
+  # now aggregate to outlets/permit
+  group_by(SUBID,PERMIT_NUMBER, OUTLET_NUMBER) %>%  # unqiue PS identifier for qualitative PS
+  # aggregates versions, effluents and outlets to permit
+  mutate(Flow_m3s = (Flow_m3s / n_out), # divide consented flow among the outlets
+         across(IN_mgl:G1_cfu_ml, ~ mean(., na.rm = TRUE)), # average the concentrations
+         EFFECTIVE_DATE = min(EFFECTIVE_DATE, na.rm = TRUE),
+         REVOCATION_DATE = max(REVOCATION_DATE, na.rm = TRUE)) %>%
+  ungroup() 
 
 
 # ============================================================
@@ -241,13 +258,7 @@ intermittents <- Final_consents_to_use %>%
 
 
 constants <- Final_consents_to_use %>% 
-  anti_join(intermittents) %>%
-  # a small number of permits have different version numbers
-  # but all other unique PS identifiers are the same
-  # probably a change of address or something minor
-  distinct(., SUBID, PERMIT_NUMBER, EFFECTIVE_DATE,
-           REVOCATION_DATE,EFFLUENT_NUMBER, OUTLET_NUMBER, 
-           EFF_SAMPLE_POINT, .keep_all = T) 
+  anti_join(intermittents) 
 
 
 # Nov 26 revision - replace any consented flows for intermittent with defaults 
@@ -407,19 +418,6 @@ descriptive <- constants %>%
          REVOCATION_DATE = as.numeric(strftime(REVOCATION_DATE, "%Y%m"))) %>%
   select(SUBID, PERMIT_NUMBER, EFFECTIVE_DATE,
          REVOCATION_DATE,OUTLET_NUMBER, Flow_m3s:G1_cfu_ml) %>%
-  # check number of outlets per permit
-  group_by(PERMIT_NUMBER) %>%
-  mutate(n_out = n_distinct(OUTLET_NUMBER)) %>%
-  ungroup() %>%
- # now aggregate to outlets/permit
-  group_by(SUBID,PERMIT_NUMBER, OUTLET_NUMBER, n_out) %>%  # unqiue PS identifier for qualitative PS
-  # aggregates versions, effluents and outlets to permit
-  mutate(Flow_m3s = (Flow_m3s / n_out), # divide consented flow among the outlets
-         across(IN_mgl:G1_cfu_ml, ~ mean(., na.rm = TRUE)), # average the concentrations
-         EFFECTIVE_DATE = min(EFFECTIVE_DATE, na.rm = TRUE),
-         REVOCATION_DATE = max(REVOCATION_DATE, na.rm = TRUE)) %>%
-  ungroup() %>% 
-  distinct() %>%
   # set EFFECTIVE_DATE to 200001 for consents effective before 2000
   mutate(EFFECTIVE_DATE = case_when(EFFECTIVE_DATE < 200001 ~ 200001,
                                     T ~ EFFECTIVE_DATE),
