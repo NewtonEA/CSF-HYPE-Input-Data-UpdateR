@@ -57,7 +57,8 @@ if (length(missing_inputs) > 0) {
 # ============================================================
 psid_lut <- read_tsv(psid_file) %>%
   select(-c(name, det, WIMS_if_quantPS, WISKI_if_quantPS)) %>%
-  rename(ts_source = DataSource)
+  rename(ts_source = DataSource) %>% 
+  mutate(ps_source = 3)
 
 message("📥 CIS PointSourceData lookup loaded")
 flush.console()
