@@ -299,26 +299,29 @@ pobs <- fread(pobs_path, select = c("DATE", edm_subids))[
 message("✅ Pobs loaded and filtered")
 flush.console()
 
+
 # ============================================================
 # Build active dates by year — choose top rainfall days per site-year
-# where n days  = n spills
-# 2025 update:
-# year-by-year approach to avoid vctrs errors 
-# & rewritten in data.table for speed 
 # ============================================================
 
-message("⚙️ Determining active (spill) dates per site-year using top rainfall days ...")
+message("⚙️ Determining active spill dates per site-year using top rainfall days ...")
 flush.console()
 
 setDT(EDM_s)
 
-# standard output schema
+# Standard output schema
 standard_cols <- c(
-  "DATE", "SUBID", "PERMIT_NUMBER", "P_mm",
-  "Spills", "av_days_active", "Return_yr"
+  "DATE",
+  "SUBID",
+  "PERMIT_NUMBER",
+  "P_mm",
+  "Spills",
+  "Duration",
+  "av_days_active",
+  "Return_yr"
 )
 
-# years to process
+# Years to process
 years_to_process <- sort(unique(pobs$Year))
 
 message(
@@ -336,10 +339,18 @@ names(active_list) <- years_to_process
 for (i in seq_along(years_to_process)) {
   
   y <- years_to_process[i]
-  message("  • Processing year ", y, " (", i, "/", length(years_to_process), ")")
+  
+  message(
+    "  • Processing year ", y,
+    " (", i, "/", length(years_to_process), ")"
+  )
+  
   flush.console()
   
-  # join rainfall to EDM for this year
+  # ----------------------------------------------------------
+  # Join rainfall to EDM for this reporting year
+  # ----------------------------------------------------------
+  
   dt_year <- pobs[
     Year == y
   ][
@@ -348,56 +359,95 @@ for (i in seq_along(years_to_process)) {
     allow.cartesian = TRUE
   ]
   
-  # empty year → empty table with correct schema
+  # Empty year -> empty table with correct schema
   if (nrow(dt_year) == 0) {
     active_list[[i]] <- dt_year[0, ..standard_cols]
     next
   }
   
-  # use spills for years with spill data, and av_days_active elsewhere
-  driver <- if (y %in% EDM_s$Return_yr) "Spills" else "av_days_active"
+  # ----------------------------------------------------------
+  # Select the number of rainfall-associated spill dates
+  # ----------------------------------------------------------
   
-  # select top rainfall days per site/permit
+  # Where a reported EDM return exists for the site-year,
+  # use the reported annual spill count.
+  #
+  # Where no reported return exists, use the site's average
+  # annual spill count as the fallback.
+  
+  dt_year[
+    ,
+    selection_days := ifelse(
+      !is.na(Spills),
+      Spills,
+      av_days_active
+    )
+  ]
+  
+  # ----------------------------------------------------------
+  # Select highest rainfall days for each site/permit
+  # ----------------------------------------------------------
+  
   out <- dt_year[
-    order(SUBID, PERMIT_NUMBER, -P_mm),
+    order(SUBID, PERMIT_NUMBER, -P_mm)
+  ][
+    ,
     head(
       .SD,
       min(
         .N,
-        ceiling(max(get(driver), na.rm = TRUE))
+        max(
+          0,
+          ceiling(max(selection_days, na.rm = TRUE))
+        )
       )
     ),
     by = .(SUBID, PERMIT_NUMBER)
   ]
   
-  # enforce schema & types
+  # ----------------------------------------------------------
+  # Enforce standard output schema and types
+  # ----------------------------------------------------------
+  
   missing_cols <- setdiff(standard_cols, names(out))
+  
   if (length(missing_cols) > 0) {
     out[, (missing_cols) := NA_real_]
   }
   
   out[, `:=`(
-    DATE           = as.IDate(DATE),
-    SUBID          = as.numeric(SUBID),
-    PERMIT_NUMBER  = as.character(PERMIT_NUMBER),
-    P_mm           = as.numeric(P_mm),
-    Spills         = as.numeric(Spills),
+    DATE = as.IDate(DATE),
+    SUBID = as.numeric(SUBID),
+    PERMIT_NUMBER = as.character(PERMIT_NUMBER),
+    P_mm = as.numeric(P_mm),
+    Spills = as.numeric(Spills),
+    Duration = as.numeric(Duration),
     av_days_active = as.numeric(av_days_active),
-    Return_yr      = as.character(Return_yr)
+    Return_yr = as.character(Return_yr)
   )]
   
   setcolorder(out, standard_cols)
+  
   active_list[[i]] <- out[]
-} 
+}
 
 rm(dt_year, out)
 
-# bind all years
-active_dates <- rbindlist(active_list, use.names = TRUE, fill = TRUE)
+# Bind all years
+active_dates <- rbindlist(
+  active_list,
+  use.names = TRUE,
+  fill = TRUE
+)
+
 rm(active_list)
 
-if (nrow(active_dates) == 0) stop("❌ No active dates were generated from rainfall and EDM data.")
+if (nrow(active_dates) == 0) {
+  stop("❌ No active dates were generated from rainfall and EDM data.")
+}
+
 message("✅ Active dates extracted")
+flush.console()
 
 # ============================================================
 # Load PSID lookup table (previous output) to assign new PSIDs
