@@ -1,8 +1,6 @@
 # ============================================================
 # EDM -> HYPE Intermittent PSMonthlySeries
 
-# Script written and tested by Tom Newton, Dec 2025
-
 # This script uses annual Event Duration Monitor (EDM) data returned by the water
 # companies to generate a timeseries of intermittent point-source discharges 
 # in the HYPE PSMonthlySeries format. Only consented intermittent discharges
@@ -111,38 +109,136 @@ if (length(int_consents_file) == 0) {
   flush.console()
 }
 
+
 # ============================================================
 # Join EDM returns to intermittent consents & aggregate permit versions
 # ============================================================
+
 message("🔗 Matching EDM returns to intermittent consents ...")
 
-EDM_matched <- inner_join(EDM_data, int_consents,
-                          by = c("PERMIT_NUMBER", "EA_REGION"),
-                          relationship = "many-to-many") %>%
+EDM_matched <- inner_join(
+  EDM_data,
+  int_consents,
+  by = c("PERMIT_NUMBER", "EA_REGION"),
+  relationship = "many-to-many"
+) %>%
   group_by(EA_REGION, PERMIT_NUMBER) %>%
   mutate(
     EFFECTIVE_DATE = case_when(
       if_any(Flow_m3s:G1_cfu_ml, ~ n_distinct(.) > 1) ~ EFFECTIVE_DATE,
       TRUE ~ min(EFFECTIVE_DATE, na.rm = TRUE)
     ),
+    
     REVOCATION_DATE = case_when(
       if_any(Flow_m3s:G1_cfu_ml, ~ n_distinct(.) > 1) ~ REVOCATION_DATE,
       TRUE ~ max(REVOCATION_DATE, na.rm = TRUE)
-    ),
-    # some returns have duration > hours in year; assume 1 spill = 1 day 
-    Duration = case_when(Duration > 8760 & Spills < 366 ~ Spills * 24,
-                         TRUE ~ Duration)
+    )
   ) %>%
   ungroup() %>%
-  # remove variables that aren't needed and won't be accurate once made distinct
-  select(-c(PERMIT_VERSION, ISSUED_DATE, OUTLET_NUMBER:EFF_SAMPLE_POINT)) %>%
-  distinct(across(c(EA_REGION, PERMIT_NUMBER, EFFECTIVE_DATE, REVOCATION_DATE,
-                    Duration:Return_yr, Flow_m3s:G1_cfu_ml)), .keep_all = TRUE)
+  
+  # Retain the original reported Duration.
+  # Duration reliability will be assessed later, separately
+  # for each site, permit and reporting year.
+  #
+  # Do not replace implausible durations at this stage.
+  
+  # Remove variables that aren't needed and won't be accurate
+  # once permit versions are made distinct.
+  select(
+    -c(
+      PERMIT_VERSION,
+      ISSUED_DATE,
+      OUTLET_NUMBER:EFF_SAMPLE_POINT
+    )
+  ) %>%
+  
+  distinct(
+    across(
+      c(
+        EA_REGION,
+        PERMIT_NUMBER,
+        EFFECTIVE_DATE,
+        REVOCATION_DATE,
+        Duration:Return_yr,
+        Flow_m3s:G1_cfu_ml
+      )
+    ),
+    .keep_all = TRUE
+  )
 
 n_matched <- nrow(EDM_matched)
-if (n_matched == 0) stop("❌ No EDM records matched to intermittent consents.")
+
+if (n_matched == 0) {
+  stop("❌ No EDM records matched to intermittent consents.")
+}
+
 message("✅ EDM matched to consents; matched rows: ", n_matched)
 flush.console()
+
+# Remove EDM_data to free memory
+rm(EDM_data)
+gc()
+
+
+# ============================================================
+# Write a record of EDMs used
+# ============================================================
+
+edm_out_file <- paste0(
+  subdir,
+  "/data_out/EDM_data_used.txt"
+)
+
+write_tsv(EDM_matched, edm_out_file)
+
+message("💾 EDM_data_used written: ", basename(edm_out_file))
+flush.console()
+
+
+# ============================================================
+# Summarise EDM to calculate average annual spill days
+# ============================================================
+
+message("📊 Summarising EDM returns ...")
+
+EDM_s <- EDM_matched %>%
+  group_by(EA_REGION, PERMIT_NUMBER, SUBID) %>%
+  mutate(
+    av_days_active = round(mean(Spills, na.rm = TRUE))
+  ) %>%
+  select(
+    SUBID,
+    EA_REGION,
+    PERMIT_NUMBER,
+    Return_yr,
+    Spills,
+    Duration,
+    av_days_active
+  ) %>%
+  ungroup() %>%
+  distinct()
+
+message("✅ EDM summary complete; unique site-years: ", nrow(EDM_s))
+flush.console()
+
+
+# ============================================================
+# Trim EDM_matched for later joins
+# ============================================================
+
+# Retain annual Duration and Spills in EDM_s.
+# EDM_matched is retained only for determinands and consent dates.
+
+EDM_matched <- EDM_matched %>%
+  select(
+    EA_REGION,
+    PERMIT_NUMBER,
+    DISCHARGE_NGR,
+    SUBID,
+    EFFECTIVE_DATE,
+    REVOCATION_DATE,
+    Flow_m3s:G1_cfu_ml
+  )
 
 # rm EDM_data to free memory
 rm(EDM_data); gc()
