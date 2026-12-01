@@ -449,6 +449,178 @@ if (nrow(active_dates) == 0) {
 message("✅ Active dates extracted")
 flush.console()
 
+
+# ============================================================
+# Assess EDM duration reliability and estimate spill durations
+# ============================================================
+
+message("⏱️ Assessing EDM duration reliability ...")
+flush.console()
+
+# ------------------------------------------------------------
+# Assess reliability of reported annual duration
+# ------------------------------------------------------------
+
+# Duration is considered reliable where:
+#
+# 1. Duration is not NA.
+# 2. Spills is not NA.
+# 3. Duration is >= 0.
+# 4. Spills is >= 0.
+# 5. Duration does not exceed 24 hours per reported spill.
+#
+# A special case is permitted where both Duration and Spills
+# equal zero. This represents a valid reporting year with
+# no reported spills.
+#
+# Zero Duration alongside positive Spills is considered
+# unreliable and defaults to 24 hours per spill.
+
+active_dates[
+  ,
+  Duration_reliable := (
+    !is.na(Duration) &
+      !is.na(Spills) &
+      Duration >= 0 &
+      Spills >= 0 &
+      Duration <= (Spills * 24) &
+      !(Duration == 0 & Spills > 0)
+  )
+]
+
+# ------------------------------------------------------------
+# Calculate estimated duration per active spill day
+# ------------------------------------------------------------
+
+# Where reported duration is reliable:
+# Divide the annual reported duration equally across
+# the reported number of spills.
+#
+# Where reported duration is unreliable:
+# Assume each estimated spill lasts 24 hours.
+#
+# Where there are zero spills:
+# No active spill dates should have been generated.
+# Any such records are assigned zero duration as a safeguard.
+
+active_dates[
+  ,
+  spill_duration_hours := fifelse(
+    Spills == 0,
+    0,
+    fifelse(
+      Duration_reliable,
+      Duration / Spills,
+      24
+    )
+  )
+]
+
+# ------------------------------------------------------------
+# Identify duration estimation method
+# ------------------------------------------------------------
+
+active_dates[
+  ,
+  duration_method := fifelse(
+    Spills == 0,
+    "Zero spills",
+    fifelse(
+      Duration_reliable,
+      "Reported duration",
+      "Assumed 24 hours per spill"
+    )
+  )
+]
+
+# ------------------------------------------------------------
+# Check estimated spill durations
+# ------------------------------------------------------------
+
+if (any(
+  active_dates$spill_duration_hours < 0 |
+  active_dates$spill_duration_hours > 24,
+  na.rm = TRUE
+)) {
+  stop("❌ Invalid estimated spill duration detected.")
+}
+
+# ------------------------------------------------------------
+# Summarise duration reliability
+# ------------------------------------------------------------
+
+duration_summary <- active_dates[
+  ,
+  .(
+    n_active_days = .N,
+    
+    n_reported_duration = sum(
+      duration_method == "Reported duration"
+    ),
+    
+    n_assumed_duration = sum(
+      duration_method == "Assumed 24 hours per spill"
+    ),
+    
+    mean_spill_duration_hours = mean(
+      spill_duration_hours,
+      na.rm = TRUE
+    ),
+    
+    total_estimated_duration_hours = sum(
+      spill_duration_hours,
+      na.rm = TRUE
+    )
+  ),
+  by = .(
+    SUBID,
+    PERMIT_NUMBER,
+    Return_yr
+  )
+]
+
+# ------------------------------------------------------------
+# Print duration reliability summary
+# ------------------------------------------------------------
+
+message(
+  "✅ Duration reliability assessment complete"
+)
+
+message(
+  "   Active days using reported duration: ",
+  sum(active_dates$duration_method == "Reported duration")
+)
+
+message(
+  "   Active days using 24-hour assumption: ",
+  sum(active_dates$duration_method == "Assumed 24 hours per spill")
+)
+
+flush.console()
+
+# ------------------------------------------------------------
+# Save duration reliability statistics
+# ------------------------------------------------------------
+
+duration_stats_file <- paste0(
+  subdir,
+  "/data_out/EDM_duration_statistics.txt"
+)
+
+write_tsv(
+  duration_summary,
+  duration_stats_file
+)
+
+message(
+  "💾 Duration statistics written: ",
+  basename(duration_stats_file)
+)
+
+flush.console()
+
+
 # ============================================================
 # Load PSID lookup table (previous output) to assign new PSIDs
 # ============================================================
