@@ -221,6 +221,42 @@ EDM_s <- EDM_matched %>%
 message("✅ EDM summary complete; unique site-years: ", nrow(EDM_s))
 flush.console()
 
+# ============================================================
+# Calculate average reliable spill duration per site/permit
+# for use in historical years without EDM returns
+# ============================================================
+
+duration_lut <- copy(EDM_s) %>%
+  mutate(
+    Duration_reliable = (
+      !is.na(Duration) &
+        !is.na(Spills) &
+        Duration >= 0 &
+        Spills >= 0 &
+        Duration <= Spills * 24 &
+        !(Duration == 0 & Spills > 0)
+    ),
+    
+    duration_per_spill = case_when(
+      Duration_reliable & Spills > 0 ~ Duration / Spills,
+      TRUE ~ NA_real_
+    )
+  ) %>%
+  group_by(SUBID, PERMIT_NUMBER) %>%
+  summarise(
+    av_duration_per_spill = mean(
+      duration_per_spill,
+      na.rm = TRUE
+    ),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    av_duration_per_spill = ifelse(
+      is.nan(av_duration_per_spill),
+      24,
+      av_duration_per_spill
+    )
+  )
 
 # ============================================================
 # Trim EDM_matched for later joins
@@ -458,23 +494,19 @@ message("⏱️ Assessing EDM duration reliability ...")
 flush.console()
 
 # ------------------------------------------------------------
-# Assess reliability of reported annual duration
+# Join average historical duration lookup
 # ------------------------------------------------------------
 
-# Duration is considered reliable where:
-#
-# 1. Duration is not NA.
-# 2. Spills is not NA.
-# 3. Duration is >= 0.
-# 4. Spills is >= 0.
-# 5. Duration does not exceed 24 hours per reported spill.
-#
-# A special case is permitted where both Duration and Spills
-# equal zero. This represents a valid reporting year with
-# no reported spills.
-#
-# Zero Duration alongside positive Spills is considered
-# unreliable and defaults to 24 hours per spill.
+active_dates <- merge(
+  active_dates,
+  duration_lut,
+  by = c("SUBID", "PERMIT_NUMBER"),
+  all.x = TRUE
+)
+
+# ------------------------------------------------------------
+# Assess reliability of reported annual duration
+# ------------------------------------------------------------
 
 active_dates[
   ,
@@ -489,64 +521,77 @@ active_dates[
 ]
 
 # ------------------------------------------------------------
+# Identify historical years without reported EDM returns
+# ------------------------------------------------------------
+
+active_dates[
+  ,
+  historical_estimate := is.na(Spills)
+]
+
+# ------------------------------------------------------------
 # Calculate estimated duration per active spill day
 # ------------------------------------------------------------
 
-# Where reported duration is reliable:
-# Divide the annual reported duration equally across
-# the reported number of spills.
-#
-# Where reported duration is unreliable:
-# Assume each estimated spill lasts 24 hours.
-#
-# Where there are zero spills:
-# No active spill dates should have been generated.
-# Any such records are assigned zero duration as a safeguard.
-
 active_dates[
   ,
-  spill_duration_hours := fifelse(
-    Spills == 0,
+  spill_duration_hours := fcase(
+    
+    # Zero reported spills
+    !is.na(Spills) & Spills == 0,
     0,
-    fifelse(
-      Duration_reliable,
-      Duration / Spills,
-      24
-    )
+    
+    # Reliable reported annual duration
+    Duration_reliable,
+    Duration / Spills,
+    
+    # Historical years: average reliable duration
+    historical_estimate,
+    av_duration_per_spill,
+    
+    # Unreliable reported duration: assume 24 hours
+    default = 24
   )
 ]
 
 # ------------------------------------------------------------
-# Identify duration estimation method
+# Record estimation method
 # ------------------------------------------------------------
 
 active_dates[
   ,
-  duration_method := fifelse(
-    Spills == 0,
+  duration_method := fcase(
+    
+    !is.na(Spills) & Spills == 0,
     "Zero spills",
-    fifelse(
-      Duration_reliable,
-      "Reported duration",
-      "Assumed 24 hours per spill"
-    )
+    
+    Duration_reliable,
+    "Reported duration",
+    
+    historical_estimate,
+    "Average historical duration",
+    
+    default = "Assumed 24 hours"
   )
 ]
 
 # ------------------------------------------------------------
-# Check estimated spill durations
+# Check estimated durations
 # ------------------------------------------------------------
 
 if (any(
+  is.na(active_dates$spill_duration_hours) |
   active_dates$spill_duration_hours < 0 |
-  active_dates$spill_duration_hours > 24,
-  na.rm = TRUE
+  active_dates$spill_duration_hours > 24
 )) {
   stop("❌ Invalid estimated spill duration detected.")
 }
 
+message("✅ Duration reliability assessment complete")
+flush.console()
+
 # ------------------------------------------------------------
-# Summarise duration reliability
+# Summarise duration estimation methods
 # ------------------------------------------------------------
 
 duration_summary <- active_dates[
@@ -558,8 +603,12 @@ duration_summary <- active_dates[
       duration_method == "Reported duration"
     ),
     
+    n_historical_average = sum(
+      duration_method == "Average historical duration"
+    ),
+    
     n_assumed_duration = sum(
-      duration_method == "Assumed 24 hours per spill"
+      duration_method == "Assumed 24 hours"
     ),
     
     mean_spill_duration_hours = mean(
@@ -572,54 +621,17 @@ duration_summary <- active_dates[
       na.rm = TRUE
     )
   ),
-  by = .(
-    SUBID,
-    PERMIT_NUMBER,
-    Return_yr
-  )
+  by = .(SUBID, PERMIT_NUMBER, Return_yr)
 ]
 
-# ------------------------------------------------------------
-# Print duration reliability summary
-# ------------------------------------------------------------
-
-message(
-  "✅ Duration reliability assessment complete"
-)
-
-message(
-  "   Active days using reported duration: ",
-  sum(active_dates$duration_method == "Reported duration")
-)
-
-message(
-  "   Active days using 24-hour assumption: ",
-  sum(active_dates$duration_method == "Assumed 24 hours per spill")
-)
-
-flush.console()
-
-# ------------------------------------------------------------
-# Save duration reliability statistics
-# ------------------------------------------------------------
-
-duration_stats_file <- paste0(
-  subdir,
-  "/data_out/EDM_duration_statistics.txt"
-)
-
+# Save duration statistics
 write_tsv(
   duration_summary,
-  duration_stats_file
+  paste0(subdir, "/data_out/EDM_duration_statistics.txt")
 )
 
-message(
-  "💾 Duration statistics written: ",
-  basename(duration_stats_file)
-)
-
+message("💾 Duration statistics written")
 flush.console()
-
 
 # ============================================================
 # Load PSID lookup table (previous output) to assign new PSIDs
@@ -680,73 +692,452 @@ write_tsv(intWQ_PSData_lut, int_psdata_file)
 message("💾 int_PSData_lut written: ", basename(int_psdata_file))
 
 
-# ============================================================
-# Join active_dates with matched consents for determinands & dates
-# ============================================================
-active_dates <- inner_join(active_dates, EDM_matched, relationship = "many-to-many")
-message("🔗 Active dates joined to matched EDM/consent details; rows: ", nrow(active_dates))
-flush.console()
 
 # ============================================================
-# Convert to HYPE PSMonthlySeries format 
-# To-do : convert to data.table to speed up processing
+# Join active dates with matched consents for determinands & dates
 # ============================================================
+
+message("🔗 Joining active dates to matched EDM/consent details ...")
+
+# Retain the estimated duration variables generated above.
+# Join to the matched consent records to obtain:
+# - Outlet information
+# - Consent effective/revocation dates
+# - Industry-specific default discharge rates
+# - Water quality determinands
+
+active_dates <- inner_join(
+  active_dates,
+  EDM_matched,
+  by = c(
+    "EA_REGION",
+    "PERMIT_NUMBER",
+    "SUBID"
+  ),
+  relationship = "many-to-many"
+)
+
+message(
+  "🔗 Active dates joined to matched EDM/consent details; rows: ",
+  nrow(active_dates)
+)
+
+flush.console()
+
+# ------------------------------------------------------------
+# Check for duplicate PSID/date combinations after joining
+# ------------------------------------------------------------
+
+# Multiple records for the same PSID and date may indicate
+# multiple consent versions or conflicting default discharge
+# rates.
+#
+# These should be investigated rather than automatically
+# summed or averaged.
+
+duplicate_active_days <- active_dates[
+  ,
+  .N,
+  by = .(SUBID, PERMIT_NUMBER, DATE)
+][N > 1]
+
+if (nrow(duplicate_active_days) > 0) {
+  
+  warning(
+    "⚠️ Multiple records found for some site/permit/date combinations. ",
+    "Check consent versions and discharge defaults before aggregation."
+  )
+  
+}
+
+# ------------------------------------------------------------
+# Check for missing estimated durations
+# ------------------------------------------------------------
+
+if (anyNA(active_dates$spill_duration_hours)) {
+  stop("❌ Missing estimated spill durations detected.")
+}
+
+message("✅ Active dates and consent details joined successfully")
+flush.console()
+
+
+# ============================================================
+# Convert to HYPE PSMonthlySeries format
+#
+# Daily estimated spill durations are converted into monthly
+# mean discharge rates.
+#
+# Flow:
+#   Monthly mean flow = total daily discharge volume /
+#                       total hours in calendar month
+#
+# Concentrations:
+#   Monthly flow-weighted mean across active spill periods.
+#
+# ============================================================
+
 message("🔄 Converting active dates to HYPE PSMonthlySeries structure ...")
 flush.console()
 
-# temp lookup for later
-temp_lut <- active_dates[, .(
-  EFFECTIVE_YM  = as.integer(format(min(EFFECTIVE_DATE,  na.rm = TRUE), "%Y%m")),
-  REVOCATION_YM = as.integer(format(max(REVOCATION_DATE, na.rm = TRUE), "%Y%m"))
-), by = .(SUBID, PERMIT_NUMBER, PSID)]
 
-# create HYPE-formatted monthly series
+# ============================================================
+# Prepare daily discharge data
+# ============================================================
 
-DT <- copy(active_dates)# copy to avoid modifying original
+DT <- copy(active_dates)
 
-# create HYPE-formatted monthly series
+# Identify determinands
+# These are the columns containing default flow and water
+# quality values obtained from the consent lookup.
+
+det_cols <- names(DT)[
+  match("Flow_m3s", names(DT)):
+    match("G1_cfu_ml", names(DT))
+]
+
+if (
+  length(det_cols) == 0 ||
+  !"Flow_m3s" %in% det_cols
+) {
+  stop("❌ Could not identify Flow_m3s and determinand columns.")
+}
+
+# Create HYPE monthly date
 DT[, date_hype := as.integer(format(DATE, "%Y%m"))]
 
-# remove unneeded columns
-cols_remove <- c("DATE", "SUBID", "PERMIT_NUMBER", "EFFECTIVE_DATE", 
-                 "REVOCATION_DATE", "EA_REGION", "DISCHARGE_NGR")
-DT[, (cols_remove) := NULL]
 
-# melt to long format
+# ============================================================
+# Check daily records
+# ============================================================
+
+# Each PSID should have a maximum of one estimated discharge
+# record per calendar day.
+#
+# Multiple records may indicate duplicate consent versions
+# or conflicting discharge defaults.
+
+duplicate_active_days <- DT[
+  ,
+  .N,
+  by = .(PSID, DATE)
+][N > 1]
+
+if (nrow(duplicate_active_days) > 0) {
+  
+  stop(
+    "❌ Duplicate PSID/DATE records detected. ",
+    "Resolve duplicate consent records before monthly aggregation."
+  )
+  
+}
+
+# Check that discharge rates and durations are valid
+if (any(DT$spill_duration_hours < 0, na.rm = TRUE)) {
+  stop("❌ Negative spill durations detected.")
+}
+
+if (any(DT$spill_duration_hours > 24, na.rm = TRUE)) {
+  stop("❌ Spill durations exceed 24 hours per estimated spill day.")
+}
+
+
+# ============================================================
+# Calculate calendar days in each month
+# ============================================================
+
+# The monthly mean flow must account for ALL calendar days,
+# including days without an estimated spill.
+
+DT[, month_start := as.Date(
+  paste0(date_hype, "01"),
+  format = "%Y%m%d"
+)]
+
+DT[
+  ,
+  month_days := as.integer(
+    seq.Date(
+      month_start[1],
+      by = "month",
+      length.out = 2
+    )[2] - month_start[1]
+  ),
+  by = date_hype
+]
+
+
+# ============================================================
+# Calculate daily discharge volume
+# ============================================================
+
+# Industry-specific Flow_m3s represents the discharge rate
+# while the CSO is actively spilling.
+#
+# Estimated daily discharge volume:
+#
+# Volume (m3) = Flow (m3/s) * Duration (hours) * 3600
+#
+# This accounts for both reported and assumed durations.
+
+DT[
+  ,
+  discharge_volume_m3 := Flow_m3s *
+    spill_duration_hours * 3600
+]
+
+# Discharge volume is also used as the weighting variable
+# when calculating monthly concentrations.
+
+
+# ============================================================
+# Aggregate monthly flow
+# ============================================================
+
+# Calculate the total estimated discharge volume for each
+# PSID and calendar month.
+#
+# Divide by the total number of seconds in that month to
+# obtain the monthly mean discharge rate.
+#
+# Non-spill days are implicitly represented by zero flow
+# because the denominator includes every calendar day.
+
+DT_flow <- DT[
+  ,
+  .(
+    Value = if (all(is.na(Flow_m3s))) {
+      NA_real_
+    } else {
+      sum(discharge_volume_m3, na.rm = TRUE) /
+        (unique(month_days) * 86400)
+    }
+  ),
+  by = .(date_hype, PSID, month_days)
+]
+
+# Assign HYPE determinand name
+DT_flow[, DET := "Flow"]
+
+
+# ============================================================
+# Aggregate monthly concentrations
+# ============================================================
+
+# Concentrations are calculated as discharge-volume-weighted
+# means across the estimated active spill periods.
+#
+# This ensures that periods with longer discharge durations
+# contribute proportionately more to the monthly concentration.
+#
+# Where the assumed discharge rate is constant for a site,
+# this is equivalent to weighting by discharge duration.
+
+conc_cols <- setdiff(det_cols, "Flow_m3s")
+
 DT_long <- melt(
   DT,
-  id.vars = c("date_hype", "PSID"),
+  id.vars = c(
+    "date_hype",
+    "PSID",
+    "discharge_volume_m3"
+  ),
+  measure.vars = conc_cols,
   variable.name = "DET",
   value.name = "Value"
 )
 
-# aggregate to month: sum Flow_m3s, mean for others
-DT_agg <- DT_long[, .(
-  Value = if (unique(DET) == "Flow_m3s") sum(Value, na.rm = TRUE) else mean(Value, na.rm = TRUE)
-), by = .(date_hype, PSID, DET)]
+DT_conc <- DT_long[
+  ,
+  {
+    
+    # Only include observations with valid concentrations
+    # and positive estimated discharge volumes.
+    
+    valid <- !is.na(Value) &
+      !is.na(discharge_volume_m3) &
+      discharge_volume_m3 > 0
+    
+    # Calculate volume-weighted monthly concentration
+    #
+    # Where there is no positive discharge volume, return NA.
+    # These concentrations will subsequently be set to zero
+    # in months with zero flow.
+    
+    monthly_conc <- if (any(valid)) {
+      
+      weighted.mean(
+        Value[valid],
+        discharge_volume_m3[valid]
+      )
+      
+    } else {
+      
+      NA_real_
+      
+    }
+    
+    list(Value = monthly_conc)
+    
+  },
+  by = .(date_hype, PSID, DET)
+]
 
-# cast back to wide format
-int_PSMonthly <- dcast(DT_agg, date_hype ~ PSID + DET, value.var = "Value")[order(date_hype)]
 
+# ============================================================
+# Combine flow and concentration determinands
+# ============================================================
+
+DT_agg <- rbindlist(
+  list(
+    DT_flow[, .(date_hype, PSID, DET, Value)],
+    DT_conc
+  ),
+  use.names = TRUE
+)
+
+# Cast back to wide format
+# Column structure: date_hype, PSID_Flow, PSID_determinand ...
+
+int_PSMonthly <- dcast(
+  DT_agg,
+  date_hype ~ PSID + DET,
+  value.var = "Value"
+)[order(date_hype)]
+
+
+# ============================================================
+# Validate monthly discharge volumes
+# ============================================================
+
+message("🔍 Validating monthly discharge volumes ...")
+flush.console()
+
+# Calculate annual discharge volume directly from estimated
+# active spill dates.
+
+annual_daily_volume <- DT[
+  ,
+  .(
+    Daily_volume_m3 = sum(
+      discharge_volume_m3,
+      na.rm = TRUE
+    )
+  ),
+  by = .(PSID, year = format(DATE, "%Y"))
+]
+
+# Calculate annual discharge volume reconstructed from
+# monthly mean flows.
+
+annual_monthly_volume <- DT_flow[
+  ,
+  .(
+    Monthly_volume_m3 = sum(
+      Value * month_days * 86400,
+      na.rm = TRUE
+    )
+  ),
+  by = .(
+    PSID,
+    year = substr(as.character(date_hype), 1, 4)
+  )
+]
+
+# Compare daily and monthly volumes
+volume_check <- merge(
+  annual_daily_volume,
+  annual_monthly_volume,
+  by = c("PSID", "year"),
+  all = TRUE
+)
+
+volume_check[
+  ,
+  difference_m3 := Monthly_volume_m3 - Daily_volume_m3
+]
+
+volume_check[
+  ,
+  percentage_difference := fifelse(
+    Daily_volume_m3 > 0,
+    100 * difference_m3 / Daily_volume_m3,
+    0
+  )
+]
+
+# Check numerical agreement
+if (
+  any(
+    abs(volume_check$difference_m3) > 1e-6,
+    na.rm = TRUE
+  )
+) {
+  
+  stop(
+    "❌ Monthly and daily discharge volumes do not match. ",
+    "Check monthly aggregation."
+  )
+  
+}
+
+message("✅ Monthly discharge volumes validated")
+flush.console()
+
+# Save volume validation
+write_tsv(
+  volume_check,
+  paste0(subdir, "/data_out/EDM_monthly_volume_validation.txt")
+)
+
+
+# ============================================================
 # Clean up large objects no longer needed
-rm(active_dates, EDM_matched, EDM_s, int_consents, DT, DT_long, DT_agg); gc()
+# ============================================================
+
+rm(
+  DT,
+  DT_long,
+  DT_conc,
+  DT_flow,
+  DT_agg,
+  volume_check,
+  annual_daily_volume,
+  annual_monthly_volume,
+  duplicate_active_days
+)
+
+gc()
+
+message("✅ Monthly HYPE aggregation complete")
+flush.console()
 
 
 # ============================================================
 # Join to complete HYPE dates and fill with zeros where inactive
 # ============================================================
+
 message("🔗 Joining with full HYPE date sequence and filling inactive months with 0 ...")
 flush.console()
 
-# Prepare dates sequence
+# Prepare complete monthly date sequence
 dates <- unique(
-  data.table(date_hype = as.integer(format(unique(pobs$DATE), "%Y%m")))
-) ; rm(pobs)
+  data.table(
+    date_hype = as.integer(format(unique(pobs$DATE), "%Y%m"))
+  )
+)
 
-# join int_PSMonthly to dates to make complete timeseries sequence
-int_PSMonthly_ts <- int_PSMonthly[dates, on = "date_hype"]
+dates <- dates[order(date_hype)]
 
-# transform into long format
+rm(pobs)
+
+# Join monthly intermittent data to complete date sequence
+int_PSMonthly_ts <- int_PSMonthly[
+  dates,
+  on = "date_hype"
+]
+
+# Transform into long format
 int_PSMonthly_ts <- melt(
   int_PSMonthly_ts,
   id.vars = "date_hype",
@@ -754,28 +1145,66 @@ int_PSMonthly_ts <- melt(
   value.name = "Value"
 )
 
-# extract PSID and DET, split only on the first "_" into PSID and DET
-int_PSMonthly_ts[, c("PSID_str", "DET") := tstrsplit(as.character(PSID_DET), "_", fixed = TRUE, keep = 1:2)]
+# Extract PSID and determinand
+int_PSMonthly_ts[
+  ,
+  c("PSID_str", "DET") := tstrsplit(
+    as.character(PSID_DET),
+    "_",
+    fixed = TRUE,
+    keep = 1:2
+  )
+]
+
 int_PSMonthly_ts[, PSID := as.integer(PSID_str)]
-int_PSMonthly_ts[, PSID_str := NULL]
-int_PSMonthly_ts[, PSID_DET := NULL]
 
-# join temp_lut to get EFFECTIVE/REVOCATION dates
-int_PSMonthly_ts <- int_PSMonthly_ts[temp_lut, on = "PSID", nomatch = 0]
+int_PSMonthly_ts[
+  ,
+  c("PSID_str", "PSID_DET") := NULL
+]
 
-# fill Value = 0 outside EFFECTIVE/REVOCATION window or if NA
-int_PSMonthly_ts[is.na(Value) | date_hype < EFFECTIVE_YM | date_hype > REVOCATION_YM, Value := 0]
+# Join effective/revocation dates
+int_PSMonthly_ts <- int_PSMonthly_ts[
+  temp_lut,
+  on = "PSID",
+  nomatch = 0
+]
 
-#  rename DETs to HYPE format 
-int_PSMonthly_ts[DET != "Flow", DET := paste0(DET, "conc")]
+# Fill zero where:
+# - No discharge has been estimated in the month.
+# - The month is outside the consent effective/revocation period.
 
-# remove unnecessary columns
-int_PSMonthly_ts[, c("EFFECTIVE_YM", "REVOCATION_YM") := NULL]
+int_PSMonthly_ts[
+  is.na(Value) |
+    date_hype < EFFECTIVE_YM |
+    date_hype > REVOCATION_YM,
+  Value := 0
+]
 
-# order
-setorder(int_PSMonthly_ts, date_hype, PSID, DET)
+# Rename determinands to HYPE format
+# Flow remains Flow.
+# All other determinands receive the 'conc' suffix.
 
-# reshape to wide format
+int_PSMonthly_ts[
+  DET != "Flow",
+  DET := paste0(DET, "conc")
+]
+
+# Remove unnecessary columns
+int_PSMonthly_ts[
+  ,
+  c("EFFECTIVE_YM", "REVOCATION_YM") := NULL
+]
+
+# Order records
+setorder(
+  int_PSMonthly_ts,
+  date_hype,
+  PSID,
+  DET
+)
+
+# Reshape to wide format
 int_PSMonthly_ts <- dcast(
   int_PSMonthly_ts,
   date_hype ~ PSID + DET,
@@ -783,26 +1212,39 @@ int_PSMonthly_ts <- dcast(
   fill = 0
 )
 
+# ------------------------------------------------------------
 # Reformat headers to two-line HYPE PSMonthlySeries format
-# The first row contains PSIDs; column names are determinands (DETs)
+# ------------------------------------------------------------
 
-# rename date_hype
-setnames(int_PSMonthly_ts, "date_hype", "0_Date")
+# Rename date column
+setnames(
+  int_PSMonthly_ts,
+  "date_hype",
+  "0_Date"
+)
 
 # Extract column names
 col_names <- names(int_PSMonthly_ts)
 
-# Extract PSID (before first underscore) and DET (after)
+# Extract PSID and determinand
 psid <- sub("_.*$", "", col_names)
-det  <- sub("^\\d+_", "", col_names)
 
-# Replace column names with DETs
-setnames(int_PSMonthly_ts, det)
+det <- sub("^\\d+_", "", col_names)
 
-#create PSID row
-psid_row <- as.data.table(as.list(psid))
+# Replace column names with determinands
+setnames(
+  int_PSMonthly_ts,
+  det
+)
+
+# Create PSID row
+psid_row <- as.data.table(
+  as.list(psid)
+)
+
 names(psid_row) <- names(int_PSMonthly_ts)
 
+# Add PSID row above timeseries
 int_PSMonthly_ts <- rbind(
   as.data.frame(psid_row, check.names = FALSE),
   as.data.frame(int_PSMonthly_ts, check.names = FALSE)
@@ -810,6 +1252,7 @@ int_PSMonthly_ts <- rbind(
 
 message("✅ HYPE Intermittent PSMonthlySeries has been created!")
 flush.console()
+
 
 # ============================================================
 # Save final Intermittent PSMonthlySeries to data_out
