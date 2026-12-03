@@ -891,7 +891,7 @@ PSD_gw_returns <- gw_returned_monthly %>%
   select(SUBID, Source_Type, ts_source)  %>% 
   distinct() %>%
   mutate(PSID = seq(gw_psid_origin,length.out = nrow(.), by = 1),
-         ps_type = 5, # type 5 - gw transfers only
+         ps_type = 9, # type 5 - gw transfers only ## temporarily set to 9 (ignored) until tested/validated
          ps_source = 3 )  # surface water discharge (flow only)
 
 gw_returned_monthly <- gw_returned_monthly %>% 
