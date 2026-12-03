@@ -165,8 +165,34 @@ cis_in <- read_tsv(cis_psdata_file) %>%
     across(everything(), as.character)
   )
 
-ps_data_out_final <- bind_rows(ps_data_out2, cis_in)
-
+ps_data_out_final <- bind_rows(ps_data_out2, cis_in) %>%
+  
+  # Intermittent outlets sometimes have multiple outlets per permit-subid, 
+  # so currently each outlets coordinates have a row, thus duplicating PSIDs. 
+  # collapse the coordinates to ensure 1 PSID per row without losing information
+  
+  {
+    bind_rows(
+      
+      # Retain all non-intermittent records unchanged
+      filter(., ts_source != "Intermittent"),
+      
+      # Collapse intermittent records to one row per PSID
+      filter(., ts_source == "Intermittent") %>%
+        group_by(PSID) %>%
+        summarise(
+          across(
+            everything(),
+            ~ if (cur_column() %in% c("X", "Y")) {
+              paste(unique(na.omit(.x)), collapse = ", ")
+            } else {
+              first(.x)
+            }
+          ),
+          .groups = "drop"
+        )
+    )
+  }
 # ============================================================
 # Write master PSData lookup
 # ============================================================
