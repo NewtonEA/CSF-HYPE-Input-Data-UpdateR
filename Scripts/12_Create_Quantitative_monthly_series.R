@@ -603,10 +603,9 @@ hype_ts[
 ]
 
 # remove no longer required columns
-hype_ts[, c("IN", "ON", "SP", "PP", "TP", "SS", "T1_cfu_ml","HYPEDate",
+hype_ts[, c("IN", "ON", "SP", "PP", "TP", "SS", "T1_cfu_ml","G1_cfu_ml", "geometry", "HYPEDate",
             "EFFECTIVE_DATE", "REVOCATION_DATE", "consent_active",
             "EFF_SAMPLE_POINT", "quant_for") := NULL]
-
 # ============================================================
 #  Reformat for HYPE PSMonthlySeries input
 # ============================================================
@@ -647,7 +646,7 @@ hype_ts <- dcast(
 # but set order from lowest PSID with Flow and conc cols together
 
 # define order
-var_order <- c("Flow", "INconc", "ONconc", "SPconc", "PPconc", "TPconc", "SSconc") #FIOs (T1 is always qualiative)
+var_order <- c("Flow", "INconc", "ONconc", "SPconc", "PPconc", "TPconc", "SSconc") #FIOs (T1/G1 is always qualiative)
 
 data_cols <- names(hype_ts)[-1]  # exclude Date
 
